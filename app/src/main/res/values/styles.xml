@@ -1,0 +1,5 @@
+<resources><style name="Ink" parent="android:style/Theme.Material.NoActionBar">
+<item name="android:windowFullscreen">true</item>
+<item name="android:statusBarColor">@android:color/transparent</item>
+<item name="android:navigationBarColor">@android:color/transparent</item>
+<item name="android:windowBackground">#18191C</item><item name="android:colorAccent">#AD392C</item><item name="android:fontFamily">serif</item></style></resources>

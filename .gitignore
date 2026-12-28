@@ -1,0 +1,16 @@
+**/build/
+.gradle/
+.kotlin/
+local.properties
+*.jks
+*.p12
+*.keystore
+.idea/
+
+*.apk
+*.aab
+*.pem
+*.key
+.env*
+*Release-Private/
+
