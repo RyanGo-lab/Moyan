@@ -57,7 +57,10 @@ import kotlin.math.*
     val transition=remember(page){Animatable(0f)}
     LaunchedEffect(page){transition.animateTo(1f,tween(172))}
     val full=page=="文房器物" || page=="落款与分享" || page=="回收站" || page=="偏好" || (page=="颜料" && d.advanced) || page in setOf("藏帖","画谱","字帖库","卷册","寻字","诗句排帖","装裱成品","文房","新卷","偏好","笔架","专业笔架","笔位","落款")
-    Box(Modifier.fillMaxSize().background(night).blockThrough().displayCutoutPadding().imePadding()){
+    // The imprint editor tracks the keyboard in placement, outside the artwork measurement.
+    val imprint=page=="落款与分享" || page=="装裱成品" || page=="落款"
+    val keyboard=if(imprint)Modifier else Modifier.imePadding()
+    Box(Modifier.fillMaxSize().background(night).blockThrough().displayCutoutPadding().then(keyboard)){
         if(page=="字帖")Gallery(d)
         else Column(Modifier.fillMaxSize()){
             Heading(d)
@@ -209,6 +212,7 @@ import kotlin.math.*
             Box(Modifier.fillMaxWidth(),contentAlignment=Alignment.Center){
                 AndroidView({PaletteView(d)},Modifier.width(244.dp).height(366.dp))
             }
+            Box(Modifier.fillMaxWidth().background(night)){BasinKeys(d,true)}
             Rule(colors.getOrNull(palette.indexOf(d.pigment))?:"自调")
             MixTray(d)
         }

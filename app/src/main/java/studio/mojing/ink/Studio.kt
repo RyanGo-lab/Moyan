@@ -177,6 +177,7 @@ class Studio(val host:MainActivity,launchSeed:Long=kotlin.random.Random.nextLong
     val featuredScroll get()=featureVisit.scroll
     var exitHintAt by mutableLongStateOf(0L)
     var corner by mutableStateOf(true)
+    var cornerIntro by mutableStateOf(false)
     var showStatus by mutableStateOf(prefs.getBoolean("showStatus",false))
         private set
     fun chooseStatus(visible:Boolean){
@@ -281,7 +282,8 @@ class Studio(val host:MainActivity,launchSeed:Long=kotlin.random.Random.nextLong
     var immersive:Boolean
         get()=fullDesk
         set(value){
-            if(value && !fullDesk)corner=true
+            if(value && !fullDesk){corner=true;cornerIntro=true}
+            if(!value)cornerIntro=false
             fullDesk=value
         }
     var auto by mutableStateOf(prefs.getBoolean("hideTools",false))
@@ -290,6 +292,7 @@ class Studio(val host:MainActivity,launchSeed:Long=kotlin.random.Random.nextLong
     var sync by mutableStateOf(true)
     var hinge by mutableStateOf<android.graphics.Rect?>(null)
     var across by mutableStateOf(false)
+    var separating by mutableStateOf(false)
     var preview by mutableStateOf(false)
     var eraser:Boolean
         get()=clock.enabled

@@ -46,7 +46,7 @@ class DeskNavigation{
         (tracked-live).forEach{holder.removeState(it)}
         tracked.clear();tracked.addAll(live)
     }
-    if(active!=null && active.name!="纸笺" && active.name!="随身笔墨" && active.name!="碟边换洗"){
+    if(active!=null && active.name!="纸笺" && active.name!="随身笔墨"){
         key(active.id){holder.SaveableStateProvider(active.id){Panels(this@NavigationHost)}}
     }
 }

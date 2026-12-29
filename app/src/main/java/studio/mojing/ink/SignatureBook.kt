@@ -57,11 +57,12 @@ internal class SignatureBook(private val prefs:SharedPreferences){
     val book=d.signatures
     var managing by remember{mutableStateOf(false)}
     val active=current.normalized()
+    if(active.blank && book.entries.isEmpty())return
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-        Label("我的款印",19,soot,Modifier.weight(1f),d.art.kai)
+        Label("我的款印",17,soot,Modifier.weight(1f),d.art.kai)
         if(book.entries.isNotEmpty())Action(if(managing)"完成" else "管理"){managing=!managing}
-        if(!managing)Action("新款"){apply(Imprint("","",SIGN_NEW))}
-        if(!active.blank && !managing && active !in book.entries)Action("存入",true){book.keep(active);d.cue(5)}
+        if(!managing && !active.blank)Action("新款"){apply(Imprint("","",SIGN_NEW))}
+        if(!active.blank && !managing && active !in book.entries)Action("存入"){book.keep(active);d.cue(5)}
     }
     if(book.entries.isNotEmpty()){
         if(managing)Label("轻点移出款印库，已落款的作品不变",13,stone)
@@ -75,7 +76,7 @@ internal class SignatureBook(private val prefs:SharedPreferences){
                     if(v.seal.isNotEmpty())Canvas(Modifier.size(34.dp)){
                         val c=drawContext.canvas.nativeCanvas
                         c.save();c.scale(size.width/122f,size.width/122f)
-                        drawImprint(c,face,v.seal,v.flags and SIGN_OUTLINE!=0,v.flags)
+                        drawImprint(c,face,v.seal,v.flags and SIGN_OUTLINE!=0,v.flags,d.art)
                         c.restore()
                     }
                     Label(if(managing)"移出" else v.name.ifBlank{v.seal}.firstCells(6),16,if(managing)scarlet else soot,

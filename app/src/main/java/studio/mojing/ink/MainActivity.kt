@@ -140,6 +140,7 @@ class MainActivity:ComponentActivity() {
             WindowInfoTracker.getOrCreate(this@MainActivity).windowLayoutInfo(this@MainActivity).collect{l->
                 val f=l.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull()
                 d.hinge=f?.bounds
+                d.separating=f?.isSeparating==true
                 d.across=f?.orientation==FoldingFeature.Orientation.HORIZONTAL
                 if(f?.state==FoldingFeature.State.HALF_OPENED){
                     if(splitBeforeFold==null){splitBeforeFold=d.split;d.split=true}

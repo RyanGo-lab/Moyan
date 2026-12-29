@@ -123,11 +123,9 @@ class StudioTest {
         d.edit(d.page.copy(paper=1))
         d.immersive=true
         d.toggleLock()
-        looper.idleFor(Duration.ofMillis(340))
         assertTrue(d.corner)
-        looper.idleFor(Duration.ofMillis(3100))
-        assertTrue(d.corner)
-        capture(host,"corner")
+        repeat(25){looper.idleFor(Duration.ofMillis(32));Thread.sleep(12)}
+        assertFalse(d.corner)
         fun tapHandle(inset:Float=21f){
             val start=SystemClock.uptimeMillis()
             for(action in 0..1){
@@ -139,6 +137,10 @@ class StudioTest {
             }
             repeat(19){looper.idleFor(Duration.ofMillis(32));Thread.sleep(14)}
         }
+        tapHandle()
+        looper.idleFor(Duration.ofMillis(3100))
+        assertTrue(d.corner)
+        capture(host,"corner")
         tapHandle(149f)
         assertTrue(d.clean);assertTrue(d.corner)
         tapHandle(149f)

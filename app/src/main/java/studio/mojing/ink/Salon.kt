@@ -91,7 +91,12 @@ val panelNames=mapOf("专业笔架" to "进阶笔架","字帖" to "墨砚","新�
 }
 @Composable fun Wall(content:@Composable (Int)->Unit){
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal=6.dp)){
-        content((maxWidth.value/174f).toInt().coerceIn(2,5))
+        val cell=when(windowFormat()){
+            DeskFormat.PHONE->174f
+            DeskFormat.OPEN_PORTRAIT->165f
+            DeskFormat.LANDSCAPE->180f
+        }
+        content((maxWidth.value/cell).toInt().coerceIn(2,5))
     }
 }
 @Composable fun Leaf(text:String,font:Typeface,modifier:Modifier=Modifier){
@@ -191,11 +196,16 @@ val panelNames=mapOf("专业笔架" to "进阶笔架","字帖" to "墨砚","新�
         Spacer(Modifier.height(6.dp))
         val hero=list.first()
         key(tab){
-            val wide=LocalConfiguration.current.screenWidthDp>=590
+            val config=LocalConfiguration.current
+            val format=windowFormat()
+            val wide=format!=DeskFormat.PHONE && config.screenWidthDp>=590
+            val landscape=config.screenWidthDp>=680 && format==DeskFormat.LANDSCAPE
             val cols=if(wide)2 else 1
             val state=d.navigation.path.lastOrNull()?.keep("salon-$tab"){androidx.compose.foundation.lazy.LazyListState()}
                 ?:androidx.compose.foundation.lazy.rememberLazyListState()
-            androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(),state=state,
+            if(landscape){
+                OpenSalon(d,tab,list,labels,motifs,state,::select)
+            }else androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxSize(),state=state,
                 verticalArrangement=Arrangement.spacedBy(9.dp),contentPadding=PaddingValues(bottom=26.dp)){
                 item{
                     Box(Modifier.fillMaxWidth().height(if(wide)166.dp else 130.dp).background(paperColors[3]).inkTap{select(hero)}){
@@ -219,7 +229,9 @@ val panelNames=mapOf("专业笔架" to "进阶笔架","字帖" to "墨砚","新�
                             Row(Modifier.weight(1f).height(if(wide)94.dp else 72.dp).background(if(i%2==0)linen else paperColors[1])
                                 .inkTap{select(k)}.padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically){
                                 val motif=motifs[k]
-                                if(motif!=null)Plate(d,motif,Modifier.size(if(wide)62.dp else 48.dp))
+                                if(k=="回放")PlaybackMark(Modifier.size(if(wide)62.dp else 48.dp))
+                                else if(k=="落款")Image(remember{sealModel(0).asImageBitmap()},null,Modifier.size(if(wide)62.dp else 48.dp))
+                                else if(motif!=null)Plate(d,motif,Modifier.size(if(wide)62.dp else 48.dp))
                                 else DeskSymbol(k,Modifier.size(if(wide)58.dp else 48.dp))
                                 Label(label,21,soot,Modifier.padding(start=17.dp),d.art.kai)
                                 Spacer(Modifier.weight(1f))
@@ -233,3 +245,73 @@ val panelNames=mapOf("专业笔架" to "进阶笔架","字帖" to "墨砚","新�
     }
 }
 
+
+@Composable private fun OpenSalon(
+    d:Studio,tab:String,tools:List<String>,labels:Map<String,String>,motifs:Map<String,String>,
+    state:androidx.compose.foundation.lazy.LazyListState,select:(String)->Unit
+){
+    val hero=tools.first()
+    val rows=tools.drop(1).chunked(2)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(bottom=14.dp)){
+        val crease=with(LocalDensity.current){(d.hinge?.centerX()?:0).toDp()}-14.dp
+        val width=if(!d.across && crease>=250.dp && maxWidth-crease>=360.dp)crease-9.dp else maxWidth*.34f
+        val cell=((maxHeight-8.dp*(rows.size-1))/rows.size).coerceIn(77.dp,159.dp)
+        val compact=maxHeight<345.dp
+        val toolWidth=maxWidth-width
+        val brushWidth=minOf(width*.85f,maxHeight*.58f)
+        Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(18.dp)){
+            Box(Modifier.width(width).fillMaxHeight().background(paperColors[3]).inkTap{select(hero)}){
+                Asset("pulp",m=Modifier.matchParentSize().alpha(.16f))
+                if(tab=="笔墨"){
+                    Column(Modifier.align(Alignment.BottomEnd).fillMaxHeight(.64f),verticalArrangement=Arrangement.SpaceEvenly){
+                        for(i in d.deskPens.take(if(compact)2 else 4))ToolImage(i,brushWidth,d.tipTone,if(i==d.activePen).9f else .1f)
+                    }
+                }else Plate(d,if(tab=="习字")"bamboo" else "study:1",Modifier.align(Alignment.BottomEnd)
+                    .fillMaxWidth(if(compact).56f else .95f).fillMaxHeight(if(compact).75f else .68f).padding(8.dp))
+                Box(Modifier.matchParentSize().padding(8.dp).border(.7.dp,Color(0x697c633f)))
+                Column(Modifier.padding(start=24.dp,top=if(compact)17.dp else 30.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Label(labels[hero]?:panelNames[hero]?:hero,if(compact)27 else 34,soot,face=d.art.xing)
+                        Label("墨",13,linen,Modifier.padding(start=7.dp).background(scarlet).padding(2.dp),d.art.kai)
+                    }
+                    Label(when(tab){"习字"->"从一横开始";"笔墨"->penShelf[d.activePen].label;else->"换字体、调格线"},15,stone,Modifier.padding(top=7.dp))
+                }
+            }
+            androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f).fillMaxHeight(),state=state,
+                verticalArrangement=Arrangement.spacedBy(8.dp)){
+                items(rows.size){i->
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(9.dp)){
+                        for(k in rows[i]){
+                            Box(Modifier.weight(1f).height(cell).background(if(i%2==0)linen else paperColors[1]).inkTap{select(k)}){
+                                Asset("pulp",m=Modifier.matchParentSize().alpha(.1f))
+                                Row(Modifier.fillMaxSize().padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                                    val motif=motifs[k]
+                                    val side=minOf(68.dp,cell*.58f,toolWidth*.115f)
+                                    when{
+                                        k=="回放"->PlaybackMark(Modifier.size(side))
+                                        k=="落款"->Image(remember{sealModel(0).asImageBitmap()},null,Modifier.size(side))
+                                        motif!=null->Plate(d,motif,Modifier.size(side))
+                                        else->DeskSymbol(k,Modifier.size(side))
+                                    }
+                                    Label(labels[k]?:panelNames[k]?:k,if(toolWidth<475.dp)17 else 21,soot,
+                                        Modifier.padding(start=10.dp),d.art.kai)
+                                }
+                            }
+                        }
+                        if(rows[i].size==1)Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable private fun PlaybackMark(modifier:Modifier){
+    Canvas(modifier){
+        val u=size.minDimension/60
+        val bounds=androidx.compose.ui.geometry.Size(44*u,44*u)
+        drawArc(soot,21f,310f,false,Offset(8*u,8*u),bounds,style=Outline(2.6f*u,cap=StrokeCap.Round))
+        drawArc(soot.copy(.47f),114f,136f,false,Offset(5*u,7*u),bounds,style=Outline(1.2f*u))
+        drawPath(Path().apply{moveTo(25*u,20*u);lineTo(40*u,30*u);lineTo(25*u,40*u);close()},scarlet)
+    }
+}

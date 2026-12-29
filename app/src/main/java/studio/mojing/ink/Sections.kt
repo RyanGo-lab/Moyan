@@ -53,7 +53,19 @@ import androidx.compose.ui.unit.*
 }
 
 @Composable fun Preferences(d:Studio){
-    Parchment(d){
+    BoxWithConstraints(Modifier.fillMaxSize()){
+        if(maxWidth>=730.dp && windowFormat()==DeskFormat.LANDSCAPE){
+            val hinge=d.hinge
+            val center=with(androidx.compose.ui.platform.LocalDensity.current){(hinge?.centerX()?:0).toDp()}
+            val divider=if(!d.across && center>=340.dp && center<=maxWidth-340.dp)center else maxWidth/2
+            Row(Modifier.fillMaxSize()){
+                Box(Modifier.width(divider)){Parchment(d){WritingOptions(d)}}
+                Box(Modifier.weight(1f)){Parchment(d){DeskOptionsPage(d)}}
+            }
+        }else Parchment(d){WritingOptions(d);DeskOptionsPage(d)}
+    }
+}
+@Composable private fun WritingOptions(d:Studio){
         Rule("书写")
         Toggle("拟真笔锋",d.responsive){d.chooseTip(it)}
         Toggle("跟随字帖选笔",d.autoPen){d.autoSelect(it)}
@@ -78,6 +90,8 @@ import androidx.compose.ui.unit.*
         MenuLine("触控与防误触",if(d.options.input==0)if(d.view.penSeen)"自动 · 笔写" else "自动 · 可手写" else handChoices[d.options.input].first){d.panel="书写习惯"}
         MenuLine("橡皮",if(d.rubber.whole)"整笔擦除" else "局部擦除"){d.panel="橡皮"}
         if(d.history.lines.any{it.erase || it.layer==REMOVE_STROKE})MenuLine("找回误擦","保留后写的字"){d.panel="橡皮"}
+}
+@Composable private fun DeskOptionsPage(d:Studio){
         Rule("纸上体验")
         MenuLine("文房器物","墨碟 · 笔洗"){d.panel="文房器物"}
         Toggle("纸笔声 · ASMR",d.friction){d.setFrictionSound(it)}
@@ -98,7 +112,6 @@ import androidx.compose.ui.unit.*
             MenuLine("笔锋细调",""){d.panel="调锋"}
             MenuLine("分层导出","PNG"){d.panel="导出"}
         }else Label("开启后可用专业笔、彩墨、纸笺与分层导出",13,stone,Modifier.padding(10.dp))
-    }
 }
 
 @Composable private fun StatusChoice(d:Studio){

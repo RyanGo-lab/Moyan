@@ -50,7 +50,8 @@ internal fun Bitmap.hasMark(area:RectF):Boolean{
     }
     return false
 }
-fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,height:Float,paper:Bitmap?=null,stockId:Int=1,prefilled:Boolean=false){
+fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,height:Float,paper:Bitmap?=null,stockId:Int=1,prefilled:Boolean=false,
+                     paintSeal:((SurfaceCanvas)->Unit)?=null,marks:MutableMap<RectF,Boolean>?=null){
     val side=min(width,height)
     val rim=side*.022f
     val rule=side*.042f
@@ -98,7 +99,8 @@ fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,heigh
             val y=height-edge-sh-up
             if(y<edge-.01f)return false
             val pad=side*.012f
-            return !ink.hasMark(RectF((x-pad-ox)/z,(y-pad-oy)/z,(x+sw+pad-ox)/z,(y+sh+pad-oy)/z))
+            val area=RectF((x-pad-ox)/z,(y-pad-oy)/z,(x+sw+pad-ox)/z,(y+sh+pad-oy)/z)
+            return !(marks?.getOrPut(area){ink.hasMark(area)} ?: ink.hasMark(area))
         }
         var placed=false
         search@for(r in listOf(right,!right))for(step in 0..5){
@@ -137,7 +139,7 @@ fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,heigh
         val face=art.font(signatureFace(flags))
         if(seal.isNotBlank()){
             c.save();c.translate(x,y);c.scale(stamp/122f,stamp/122f)
-            drawImprint(c,face,seal,flags and SIGN_OUTLINE!=0,flags)
+            if(paintSeal!=null)paintSeal(c) else drawImprint(c,face,seal,flags and SIGN_OUTLINE!=0,flags,art)
             c.restore()
         }
         if(name.isNotBlank()){
@@ -208,35 +210,37 @@ fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,heigh
         keep()
         d.host.export.save(3,side=3072,mount=style,albumWork=albumWork,send=send)
     }
-    Column(Modifier.fillMaxSize()){
-    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=12.dp,vertical=6.dp),
-        verticalArrangement=Arrangement.spacedBy(9.dp)){
-        Box(Modifier.fillMaxWidth().heightIn(min=178.dp,max=390.dp).height(315.dp),contentAlignment=Alignment.Center){
+    // One immutable preview per work. Never scan the same ink pixels on each animation frame.
+    val marks=remember(preview,style){mutableMapOf<RectF,Boolean>()}
+    StampStage(d,seal,flags){press,paintSeal->
+        ImprintEditor(d,Imprint(name,seal,flags),update={
+            name=it.name;seal=it.seal;flags=it.flags
+        },preview={
+        Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
             Canvas(Modifier.fillMaxSize()){
                 val z=min(size.width/w.page.w,size.height/w.page.h)
                 val x=z*w.page.w;val y=z*w.page.h
                 drawIntoCanvas{v->
                     val c=v.nativeCanvas
                     c.save();c.translate((size.width-x)/2,(size.height-y)/2)
-                    style.paint(c,d.art,preview,x,y,paper,paperId)
+                    style.paint(c,d.art,preview,x,y,paper,paperId,paintSeal=paintSeal,marks=marks)
                     c.restore()
                 }
             }
             if(preview==null)Label(when{!written->"写好后，来这里装裱";failed->"预览暂不可用";else->"正在铺纸"},15,stone)
         }
-        SheetSection{
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Label("纸笺",19,soot,Modifier.weight(1f),d.art.kai)
+        },paper={
+            Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+                Label("装裱用纸",17,soot,Modifier.weight(1f),d.art.kai)
                 Label(if(kind==3)"原作 · "+papers[paperId] else mounts[kind],14,scarlet)
             }
-            androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(6.dp),
-                contentPadding=PaddingValues(vertical=8.dp)){
-                val order=(3..mounts.lastIndex).toList()+listOf(0,1,2)
-                items(order.size){j->
-                    val i=order[j]
+            val order=(3..mounts.lastIndex).toList()+listOf(0,1,2)
+            for(row in order.chunked(3)){
+                Row(Modifier.fillMaxWidth().padding(vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                    for(i in row){
                     val id=style.copy(kind=i).stockId(w)
                     val shade=if(id>=0)paperColors[id] else Color(ivory[i])
-                    Box(Modifier.width(86.dp).height(57.dp).background(shade).border(if(i==kind)2.dp else .65.dp,
+                    Box(Modifier.weight(1f).height(68.dp).background(shade).border(if(i==kind)2.dp else .65.dp,
                         if(i==kind)scarlet else stone.copy(.45f)).inkTap{kind=i},contentAlignment=Alignment.Center){
                         Asset("pulp",m=Modifier.matchParentSize().alpha(.13f))
                         if(i<3)Box(Modifier.matchParentSize().padding(5.dp).border(.7.dp,Color(silk[i])))
@@ -246,37 +250,27 @@ fun MountStyle.paint(c:SurfaceCanvas,art:ArtAssets,ink:Bitmap?,width:Float,heigh
                         }
                         Label(mounts[i],16,if(id in listOf(2,12,14))linen else soot,face=d.art.kai)
                     }
+                    }
+                    repeat(3-row.size){Spacer(Modifier.weight(1f))}
                 }
             }
-            StampShelf(d,Imprint(name,seal,flags)){name=it.name;seal=it.seal;flags=it.flags}
-            Field(name,"署名 · 可留空"){name=it.firstCells(20)}
-            Field(seal,"印文 · 输入姓名或斋号，最多四字"){seal=it.firstCells(4)}
-            SignatureFlow(flags,SIGN_ACROSS){flags=it}
-            FlowRow{
-                val right=flags and SIGN_RIGHT!=0
-                Action("左下",!right){flags=flags and SIGN_RIGHT.inv()}
-                Action("右下",right){flags=flags or SIGN_RIGHT}
-                Action(if(flags and SIGN_OUTLINE==0)"白文印" else "朱文印",true){flags=flags xor SIGN_OUTLINE}
+        },actions={
+            FooterKey(if(fromAlbum)"保存款印" else "记住款印"){
+                keep();press{d.message(if(fromAlbum)"已为这件作品保存款印" else "已记住纸笺与款印")}
             }
-            MountDetails(flags){flags=it}
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                Action(if(fromAlbum)"保存款印" else "记住款印"){keep();d.cue(5);d.message(if(fromAlbum)"已为这件作品保存款印" else "已记住纸笺与款印")}
+            Spacer(Modifier.weight(1f))
+            FooterKey(if(written)"保存成品" else "去书写",true){
+                if(written)release(null) else d.writeNow()
+            }
+        },bottom=if(!fromAlbum)null else ({
+            if(d.task.isNotEmpty()){
+                Label(d.task,15,gold,Modifier.weight(1f))
+                FooterKey("取消"){d.host.export.cancel=true}
+            }else{
+                FooterKey("分享图片"){release(SendTo.SYSTEM)}
                 Spacer(Modifier.weight(1f))
-                Seal(if(written)"保存成品" else "去书写"){
-                    if(written)release(null) else d.writeNow()
-                }
+                FooterKey("发到微信",true){release(SendTo.WECHAT)}
             }
-        }
-    }
-    if(fromAlbum)Row(Modifier.fillMaxWidth().background(night).padding(horizontal=16.dp,vertical=8.dp),
-        verticalAlignment=Alignment.CenterVertically){
-        if(d.task.isNotEmpty()){
-            Label(d.task,15,gold,Modifier.weight(1f))
-            BarKey("取消"){d.host.export.cancel=true}
-        }else{
-            Label("分享图片",17,linen,Modifier.weight(1f).inkTap{release(SendTo.SYSTEM)}.padding(10.dp),d.art.kai)
-            Seal("发到微信"){release(SendTo.WECHAT)}
-        }
-    }
+        }))
     }
 }

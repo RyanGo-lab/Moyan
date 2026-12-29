@@ -95,8 +95,19 @@ import kotlinx.coroutines.delay
     }
 }
 @Composable private fun BoxScope.FullDeskTools(d:Studio){
+    // Only the first reveal in a new full-screen session retracts automatically.
+    LaunchedEffect(d.cornerIntro){
+        if(d.cornerIntro){
+            withFrameNanos { }
+            delay(260)
+            if(d.cornerIntro && d.immersive){
+                d.corner=false
+                d.cornerIntro=false
+            }
+        }
+    }
     val progress by animateFloatAsState(if(d.corner)1f else 0f,
-        tween(if(d.corner)270 else 235,easing=FastOutSlowInEasing),label="书案边签")
+        tween(if(d.corner)255 else 250,easing=FastOutSlowInEasing),label="书案边签")
     val shape=RoundedCornerShape(6.dp)
     Row(Modifier.align(Alignment.TopEnd).padding(top=10.dp,end=10.dp*progress)
         .height(48.dp),verticalAlignment=Alignment.CenterVertically){
@@ -105,12 +116,12 @@ import kotlinx.coroutines.delay
             Row(Modifier.wrapContentWidth(Alignment.Start,unbounded=true).width(190.dp).fillMaxHeight()
                 .background(night.copy(.96f),RoundedCornerShape(topStart=6.dp,bottomStart=6.dp))
                 .graphicsLayer{alpha=progress},verticalAlignment=Alignment.CenterVertically){
-                Box(Modifier.weight(1f).fillMaxHeight().inkTap{d.panel="随身笔墨"},contentAlignment=Alignment.Center){
+                Box(Modifier.weight(1f).fillMaxHeight().inkTap{d.cornerIntro=false;d.panel="随身笔墨"},contentAlignment=Alignment.Center){
                     Label("笔墨",17,gold,face=d.art.kai)
                     if(d.real && d.config.pen<4)InkLevel(d,Modifier.align(Alignment.BottomCenter).padding(bottom=6.dp).size(35.dp,2.dp))
                 }
                 Spacer(Modifier.size(.7.dp,18.dp).background(gold.copy(.5f)))
-                Box(Modifier.weight(1f).fillMaxHeight().inkTap{d.toggleGuide()},contentAlignment=Alignment.Center){
+                Box(Modifier.weight(1f).fillMaxHeight().inkTap{d.cornerIntro=false;d.toggleGuide()},contentAlignment=Alignment.Center){
                     Label(if(d.clean)"显帖" else "净稿",17,if(d.clean)gold else linen,face=d.art.kai)
                 }
                 Spacer(Modifier.size(.7.dp,18.dp).background(gold.copy(.5f)))
@@ -120,7 +131,7 @@ import kotlinx.coroutines.delay
             }
         }
         Box(Modifier.size(46.dp,48.dp).semantics{contentDescription=if(d.corner)"收起全屏工具" else "展开全屏工具"}
-            .inkTap{d.corner=!d.corner},contentAlignment=Alignment.CenterEnd){
+            .inkTap{d.cornerIntro=false;d.corner=!d.corner},contentAlignment=Alignment.CenterEnd){
             val w=26.dp+20.dp*progress
             Canvas(Modifier.width(w).height(48.dp).clip(shape)){
                 drawRect(scarlet)

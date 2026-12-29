@@ -23,35 +23,30 @@ const val SIGN_RIGHT=64
 const val SIGN_SMALL=128
 const val SIGN_OUTLINE=256
 const val SIGN_NEW=512
-private const val SCRIPT=7 shl 10
-private const val ROUND=8192
-private const val DOUBLE=16384
+internal const val SCRIPT=7 shl 10
+internal const val ROUND=8192
+internal const val DOUBLE=16384
 internal const val SIGN_DOWN=1 shl 24
 internal const val SIGN_ACROSS=2 shl 24
 internal const val SIGN_BACK=3 shl 24
 internal const val SIGN_FLOW=3 shl 24
-const val SIGN_MASK=960 or SCRIPT or ROUND or DOUBLE or SIGN_FLOW
+internal const val CUT=1 shl 26
+internal const val FORMS=ROUND or DOUBLE or CUT
+internal const val CARVING=3 shl 27
+const val SIGN_MASK=960 or SCRIPT or FORMS or SIGN_FLOW or CARVING
 
 internal fun String.forInscription(flags:Int):String{
     if(flags and SIGN_FLOW!=SIGN_BACK)return this
     return buildString{for(ch in this@forInscription.codePoints().toArray().reversedArray())appendCodePoint(ch)}
 }
 
-@Composable internal fun SignatureFlow(flags:Int,defaultFlow:Int,set:(Int)->Unit){
-    val current=(flags and SIGN_FLOW).takeIf{it!=0}?:defaultFlow
-    FlowRow{
-        for((mask,title) in listOf(SIGN_DOWN to "竖书",SIGN_ACROSS to "横书向右",SIGN_BACK to "横书向左")){
-            Action(title,current==mask){set((flags and SIGN_FLOW.inv()) or mask)}
-        }
-    }
-}
-private val scripts=listOf("正楷" to "MaShanZheng-Regular.ttf","行书" to "ZhiMangXing-Regular.ttf",
+internal val scripts=listOf("正楷" to "MaShanZheng-Regular.ttf","行书" to "ZhiMangXing-Regular.ttf",
     "小楷" to WENKAI,"草书" to "LiuJianMaoCao-Regular.ttf")
 // Existing pages store a three-bit script id. Keep old seals and signature slots readable.
-private val scriptIds=listOf(0,1,2,4)
-private fun scriptIndex(id:Int)=when(id){3->1;5->2;else->scriptIds.indexOf(id).coerceAtLeast(0)}
+internal val scriptIds=listOf(0,1,2,4)
+internal fun scriptIndex(id:Int)=when(id){3->1;5->2;else->scriptIds.indexOf(id).coerceAtLeast(0)}
 fun signatureFace(flags:Int)=scripts[scriptIndex((flags and SCRIPT) shr 10)].second
-fun drawImprint(canvas:PageCanvas,face:Typeface,word:String,outline:Boolean,flags:Int=0){
+fun drawImprint(canvas:PageCanvas,face:Typeface,word:String,outline:Boolean,flags:Int=0,art:ArtAssets?=null){
     if(word.isEmpty())return
     val ink=0xffa52b20.toInt()
     val p=Paint(Paint.ANTI_ALIAS_FLAG).apply{
@@ -64,15 +59,22 @@ fun drawImprint(canvas:PageCanvas,face:Typeface,word:String,outline:Boolean,flag
     // A fixed grain pattern keeps the print identical in preview and export.
     p.shader=android.graphics.LinearGradient(9f,4f,112f,121f,
         intArrayOf(0xffb83625.toInt(),0xff9c241b.toInt(),0xffb53120.toInt()),null,android.graphics.Shader.TileMode.CLAMP)
-    canvas.drawRoundRect(3f,3f,119f,119f,radius,radius,p)
+    val cut=flags and CUT!=0
+    val rim=if(cut)android.graphics.Path().apply{
+        moveTo(24f,3f);lineTo(98f,3f);lineTo(119f,24f);lineTo(119f,98f)
+        lineTo(98f,119f);lineTo(24f,119f);lineTo(3f,98f);lineTo(3f,24f);close()
+    }else null
+    if(rim!=null)canvas.drawPath(rim,p) else canvas.drawRoundRect(3f,3f,119f,119f,radius,radius,p)
     p.shader=null
     if(!outline){
+        if(rim!=null){canvas.save();canvas.clipPath(rim)}
         val rng=java.util.Random(119L)
         p.color=0x56ffe5bc
         repeat(360){
             val x=5f+112f*rng.nextFloat();val y=5f+112f*rng.nextFloat()
             if(!round || hypot(x-61f,y-61f)<55f)canvas.drawCircle(x,y,.18f+rng.nextFloat()*.62f,p)
         }
+        if(rim!=null)canvas.restore()
     }
     if(double){
         p.style=Paint.Style.STROKE;p.strokeWidth=2.5f
@@ -83,19 +85,22 @@ fun drawImprint(canvas:PageCanvas,face:Typeface,word:String,outline:Boolean,flag
     p.color=if(outline)ink else 0xfff9e6bd.toInt()
     val letters=word.codePoints().limit(4).toArray()
     p.textSize=when(letters.size){1->93f;2->55f;else->51f}
-    if(round || double){
+    if(round || double || cut){
         canvas.save()
-        val k=if(round).76f else .86f
+        val k=if(round && flags and CARVING!=0).70f else if(round).76f else .86f
         canvas.scale(k,k,61f,61f)
     }
     letters.forEachIndexed{i,ch->
         val x=if(letters.size<3)61f else if(i<=1)87f else 35f
         val y=if(letters.size==1 || letters.size==3 && i==2)61f else if(i%2==0)35f else 87f
-        canvas.drawText(String(Character.toChars(ch)),x,y-(p.ascent()+p.descent())/2,p)
+        val text=String(Character.toChars(ch))
+        if(art==null || flags and CARVING==0 || !art.carve(canvas,text,flags,x,y,letters.size,p)){
+            canvas.drawText(text,x,y-(p.ascent()+p.descent())/2,p)
+        }
     }
-    if(round || double)canvas.restore()
+    if(round || double || cut)canvas.restore()
 }
-fun writeSignature(c:PageCanvas,p:Page,face:Typeface){
+fun writeSignature(c:PageCanvas,p:Page,face:Typeface,art:ArtAssets?=null,paintSeal:((PageCanvas)->Unit)?=null){
     val fan=p.effect and 16!=0
     val small=p.effect and SIGN_SMALL!=0
     val chars=p.signature.codePoints().limit(20).toArray()
@@ -118,7 +123,7 @@ fun writeSignature(c:PageCanvas,p:Page,face:Typeface){
         c.drawText(String(Character.toChars(ch)),0f,-166f-i*66f,paint)
     }
     c.translate(-61f,-122f)
-    drawImprint(c,face,p.seal,p.effect and SIGN_OUTLINE!=0,p.effect)
+    if(paintSeal!=null)paintSeal(c) else drawImprint(c,face,p.seal,p.effect and SIGN_OUTLINE!=0,p.effect,art)
     c.restore()
 }
 @Composable fun Inscription(d:Studio){
@@ -126,102 +131,68 @@ fun writeSignature(c:PageCanvas,p:Page,face:Typeface){
     var name by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(page.signature)}
     var seal by androidx.compose.runtime.saveable.rememberSaveable{mutableStateOf(page.seal)}
     var flags by androidx.compose.runtime.saveable.rememberSaveable{mutableIntStateOf(page.effect or SIGN_NEW)}
-    fun use(mask:Int,enabled:Boolean){flags=if(enabled)flags or mask else flags and mask.inv()}
     fun draft()=page.copy(signature=name.practiceText(),seal=seal.practiceText(),effect=flags)
     val fan=page.effect and 16!=0
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=10.dp,vertical=6.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
-        Box(Modifier.fillMaxWidth().height(164.dp).background(paperColors[3])){
-            Asset("pulp",m=Modifier.matchParentSize().alpha(.17f))
-            Plate(d,"study:1",Modifier.align(Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(.35f))
-            if(name.isNotBlank() && !fan)Canvas(Modifier.align(Alignment.CenterStart).fillMaxWidth(.64f).fillMaxHeight()){
-                val h=860
-                val w=(h*size.width/size.height).toInt().coerceAtLeast(1)
-                val c=drawContext.canvas.nativeCanvas
-                c.save();c.scale(size.width/w,size.height/h)
-                writeSignature(c,draft().copy(w=w,h=h),d.art.font(signatureFace(flags)))
-                c.restore()
-            }else Row(Modifier.align(Alignment.CenterStart).fillMaxWidth(.7f).padding(16.dp),verticalAlignment=Alignment.CenterVertically){
-                Canvas(Modifier.size(66.dp)){
-                    drawIntoCanvas{
-                        val c=it.nativeCanvas
-                        c.save();c.scale(size.width/122f,size.height/122f)
-                        drawImprint(c,d.art.font(signatureFace(flags)),seal.ifBlank{"印"},flags and SIGN_OUTLINE!=0,flags)
+    // Freeze the underlying writing once. Switching a seal only redraws the lettering.
+    val source=remember(d.id){
+        d.work.takeIf{it.lines.hasWriting()}?.let{work->
+            work.copy(page=page.clean().copy(signature="",seal=""),lines=work.lines.toList())
+        }
+    }
+    val artwork by produceState<android.graphics.Bitmap?>(null,source){
+        val w=source?:return@produceState
+        value=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+            runCatching{renderPixels(d,w,840,0,true){false}}.getOrNull()
+                ?:runCatching{quickPage(d,w,true)}.getOrNull()
+        }
+    }
+    StampStage(d,seal,flags){press,paintSeal->
+        ImprintEditor(d,Imprint(name,seal,flags),fan=fan,update={
+            name=it.name;seal=it.seal;flags=(flags and SIGN_MASK.inv()) or it.flags
+        },preview={
+            val image=artwork
+            if(image!=null){
+                Canvas(Modifier.fillMaxSize()){
+                    val z=min(size.width/page.w,size.height/page.h)
+                    val c=drawContext.canvas.nativeCanvas
+                    c.save();c.translate((size.width-z*page.w)/2,(size.height-z*page.h)/2);c.scale(z,z)
+                    c.drawBitmap(image,null,android.graphics.RectF(0f,0f,page.w.toFloat(),page.h.toFloat()),Paint(3))
+                    writeSignature(c,draft(),d.art.font(signatureFace(flags)),d.art,paintSeal)
+                    c.restore()
+                }
+            }else Box(Modifier.fillMaxSize().background(paperColors[3])){
+                Asset("pulp",m=Modifier.matchParentSize().alpha(.19f))
+                Box(Modifier.matchParentSize().padding(6.dp).border(.65.dp,Color(0x63897047)))
+                Plate(d,"study:1",Modifier.align(if(flags and SIGN_RIGHT==0)Alignment.TopEnd else Alignment.TopStart)
+                    .fillMaxHeight(.88f).fillMaxWidth(.52f).padding(11.dp).alpha(.64f))
+                if(name.isBlank() && seal.isBlank()){
+                    Label("落款",35,soot,Modifier.align(Alignment.CenterStart).padding(start=34.dp),d.art.xing)
+                }else Canvas(Modifier.fillMaxSize().padding(14.dp)){
+                    val c=drawContext.canvas.nativeCanvas
+                    val chars=if((flags and SIGN_FLOW) in listOf(0,SIGN_DOWN))name.codePointCount(0,name.length) else 0
+                    val scale=min(size.height/(234f+chars*66f),size.width/540f)
+                    if(scale>0f){
+                        c.save();c.scale(scale,scale)
+                        writeSignature(c,draft().copy(w=(size.width/scale).toInt(),h=(size.height/scale).toInt(),
+                            effect=if(fan)(flags and (16 or SIGN_FLOW or SIGN_RIGHT).inv()) or SIGN_DOWN else flags),
+                            d.art.font(signatureFace(flags)),d.art,paintSeal)
                         c.restore()
                     }
                 }
-                Column(Modifier.padding(start=17.dp)){
-                    Label(name.firstCells(4).ifBlank{"落款"}.forInscription(if(fan)0 else flags),26,soot,face=d.art.font(signatureFace(flags)))
-                    Label(if(seal.isBlank())"印章预览" else if(flags and SIGN_OUTLINE!=0)"朱文印" else "白文印",14,stone)
-                }
             }
-        }
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement=Arrangement.spacedBy(5.dp)){
-            items(scripts.size){i->
-                val on=scriptIndex((flags and SCRIPT) shr 10)==i
-                Column(Modifier.width(97.dp).background(if(on)paperColors[0] else linen)
-                    .border(1.5.dp,if(on)scarlet else Color.Transparent)
-                    .inkTap{flags=(flags and SCRIPT.inv()) or (scriptIds[i] shl 10)}.padding(vertical=9.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                    Label(name.practiceText().ifBlank{"墨客"}.firstCells(2),29,soot,face=d.art.font(scripts[i].second))
-                    Label(scripts[i].first,13,if(on)scarlet else stone)
-                }
+        },actions={
+            if(page.signature.isNotEmpty() || page.seal.isNotEmpty())FooterKey("移除款印"){
+                d.edit(page.copy(signature="",seal="",effect=page.effect and SIGN_MASK.inv()));d.writeNow()
             }
-        }
-        SheetSection{
-            StampShelf(d,Imprint(name,seal,flags)){name=it.name;seal=it.seal;flags=(flags and SIGN_MASK.inv()) or it.flags}
-            Field(name,"署名 · 可留空"){name=it.firstCells(20)}
-            Field(seal,"印文 · 一至四字"){seal=it.firstCells(4)}
-            if(!fan)SignatureFlow(flags,SIGN_DOWN){flags=it}
-            FoldSection("印章样式与位置"){
-            FlowRow{
-                Action("白文",flags and SIGN_OUTLINE==0){use(SIGN_OUTLINE,false)}
-                Action("朱文",flags and SIGN_OUTLINE!=0){use(SIGN_OUTLINE,true)}
+            Spacer(Modifier.weight(1f))
+            FooterKey("落款",true){
+                val p=draft()
+                if(p.signature.isNotEmpty() || p.seal.isNotEmpty()){
+                    d.prefs.edit().putString("signedName",p.signature).putString("signedSeal",p.seal).putInt("signedFlags",flags).apply()
+                    d.signatures.keep(Imprint(p.signature,p.seal,flags))
+                    d.edit(p);press{d.writeNow()}
+                }else d.message("先填写署名或印文")
             }
-            FlowRow{
-                listOf("方印","圆印","双边方印","双边圆印").forEachIndexed{i,title->
-                    Action(title,flags and (ROUND or DOUBLE)==listOf(0,ROUND,DOUBLE,ROUND or DOUBLE)[i]){
-                        use(ROUND,i==1 || i==3);use(DOUBLE,i>=2)
-                    }
-                }
-            }
-            Rule("纸上位置")
-            FlowRow{
-                if(fan)Label("扇面随弧线落款",14,stone) else{
-                    Action("左下",flags and SIGN_RIGHT==0){use(SIGN_RIGHT,false)}
-                    Action("右下",flags and SIGN_RIGHT!=0){use(SIGN_RIGHT,true)}
-                }
-                Action("适中",flags and SIGN_SMALL==0){use(SIGN_SMALL,false)}
-                Action("小款",flags and SIGN_SMALL!=0){use(SIGN_SMALL,true)}
-            }
-            }
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-                if(page.signature.isNotEmpty() || page.seal.isNotEmpty())Action("移除本页款印"){d.edit(page.copy(signature="",seal="",effect=page.effect and SIGN_MASK.inv()));d.writeNow()}
-                Spacer(Modifier.weight(1f))
-                Seal("落款"){
-                    val p=draft()
-                    if(p.signature.isNotEmpty() || p.seal.isNotEmpty()){
-                        d.prefs.edit().putString("signedName",p.signature).putString("signedSeal",p.seal).putInt("signedFlags",flags).apply()
-                        d.signatures.keep(Imprint(p.signature,p.seal,flags))
-                        d.edit(p);d.cue(5);d.writeNow()
-                    }else d.message("先填写署名或印文")
-                }
-            }
-        }
-    }
-}
-
-@Composable internal fun MountDetails(flags:Int,update:(Int)->Unit){
-    FoldSection("书体与印式"){
-        FlowRow{
-            for((i,script) in scripts.withIndex())Action(script.first,scriptIndex((flags and SCRIPT) shr 10)==i){
-                update((flags and SCRIPT.inv()) or (scriptIds[i] shl 10))
-            }
-        }
-        FlowRow{
-            listOf("方印","圆印","双边方印","双边圆印").forEachIndexed{i,label->
-                val form=listOf(0,ROUND,DOUBLE,ROUND or DOUBLE)[i]
-                Action(label,flags and (ROUND or DOUBLE)==form){update((flags and (ROUND or DOUBLE).inv()) or form)}
-            }
-            Action("小款",flags and SIGN_SMALL!=0){update(flags xor SIGN_SMALL)}
-        }
+        })
     }
 }

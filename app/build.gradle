@@ -13,8 +13,8 @@ android {
         applicationId 'studio.mojing.ink'
         minSdk 29
         targetSdk 35
-        versionCode 22
-        versionName '1.1.0'
+        versionCode 27
+        versionName '1.1.5'
     }
     signingConfigs {
         if (custody) production {

@@ -194,7 +194,12 @@ internal fun dyeSheet():Work {
                     }
                 }else Label("山色有无中",42,ink,face=d.art.xing)
             }
-            val columns=if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=590)6 else 4
+            BasinKeys(d,true)
+            val columns=when(windowFormat()){
+                DeskFormat.PHONE->if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=455)5 else 4
+                DeskFormat.OPEN_PORTRAIT->6
+                DeskFormat.LANDSCAPE->if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=800)8 else 6
+            }
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)){
                 for(row in studyColors.chunked(columns))Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
                     for(i in row){

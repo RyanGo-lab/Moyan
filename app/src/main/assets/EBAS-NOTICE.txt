@@ -1,0 +1,5 @@
+全字庫說文解字（EBAS，ebas927.ttf），Created by CMEX，Version 001.000。
+資料來源：全字庫 CNS11643（數位發展部） https://www.cns11643.gov.tw/
+字型檔取得自 https://font.doany.cn/f/ebas
+依政府資料開放授權條款第 1 版提供 https://data.gov.tw/license
+字型檔未修改。應用程式另外建立字元索引，供印文顯示及繁簡對應。

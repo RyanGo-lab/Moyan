@@ -64,7 +64,7 @@ class Mode106Test{
         assertTrue(d.real);assertNotNull(d.matched)
         d.switchWriting();assertNotNull(d.matched);assertFalse(d.real)
         d.switchWriting();assertNotNull(d.matched);assertTrue(d.real)
-        d.immersive=true;settle()
+        d.immersive=true;assertTrue(d.corner);settle(29);assertFalse(d.corner)
         val area=checkNotNull(d.stage.layout).sheet
         val t=SystemClock.uptimeMillis()
         fun send(a:Int,dt:Long,dx:Float,p:Float){
@@ -130,9 +130,12 @@ class Mode106Test{
         d.immersive=false;settle()
         d.stage.level=.24f
         press(191f,818f)
-        assertEquals("碟边换洗",d.panel)
+        assertEquals("颜料",d.panel)
         draw("phone-brush-bowls")
-        press(53f,772f)
+        d.backPanel();settle()
+        press(191f,766f)
+        assertEquals("颜料",d.panel)
+        d.renewBowl(0)
         assertEquals(1f,d.stage.level,.001f);d.backPanel()
         d.persist()
         assertEquals(1,d.prefs.getInt("writingMode",-1))

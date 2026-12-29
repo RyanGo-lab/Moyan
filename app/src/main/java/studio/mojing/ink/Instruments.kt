@@ -22,7 +22,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable fun ToolImage(index:Int,w:Dp,tint:Int,fill:Float,second:Int?=null){
     val base=penShelf[index].base
-    if(index>=PRO_START)AtelierTip(index,w,tint,fill,second)
+    if(index>=7)AtelierTip(index,w,tint,fill,second)
     else if(base<4)Pen(base,w,tint,fill,second)
     else HardNib(base,w,tint,second)
 }
@@ -66,7 +66,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 
 @Composable fun PenCard(d:Studio,i:Int,selected:Boolean,choose:()->Unit){
     val pen=penShelf[i]
-    BoxWithConstraints(Modifier.fillMaxWidth().height(if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=600)175.dp else 137.dp).clipToBounds().background(if(selected)Color(0xff473d30) else when(i){ROSE->Color(0xff402f34);AZURE->Color(0xff203742);else->Color(0xff302f2d)}).border(1.dp,if(selected)gold else Color.Transparent).inkTap(choose)){
+    val screen=androidx.compose.ui.platform.LocalConfiguration.current
+    val cardHeight=when{
+        windowFormat()==DeskFormat.LANDSCAPE->(screen.screenHeightDp*.24f).coerceIn(124f,167f).dp
+        windowFormat()==DeskFormat.OPEN_PORTRAIT->175.dp
+        else->137.dp
+    }
+    BoxWithConstraints(Modifier.fillMaxWidth().height(cardHeight).clipToBounds().background(if(selected)Color(0xff473d30) else when(i){ROSE->Color(0xff402f34);AZURE->Color(0xff203742);else->Color(0xff302f2d)}).border(1.dp,if(selected)gold else Color.Transparent).inkTap(choose)){
         val width=maxWidth
         Asset("pulp",m=Modifier.matchParentSize().alpha(.058f))
         Row(Modifier.padding(horizontal=12.dp,vertical=9.dp),verticalAlignment=Alignment.CenterVertically){
@@ -74,7 +80,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
             Spacer(Modifier.weight(1f))
             if(selected)Label("在用",12,gold)
         }
-        Box(Modifier.align(Alignment.CenterEnd).offset(x=4.dp).heightIn(max=87.dp)){ToolImage(i,minOf(width*.94f,355.dp),d.tipTone,if(selected).92f else .25f,d.tipLight)}
+        Box(Modifier.align(Alignment.CenterEnd).offset(x=4.dp).heightIn(max=87.dp)){ToolImage(i,minOf(width*.94f,355.dp,(cardHeight-62.dp)*4.1f),d.tipTone,if(selected).92f else .25f,d.tipLight)}
         Row(Modifier.align(Alignment.BottomStart).fillMaxWidth().background(paperColors[3]).padding(horizontal=9.dp,vertical=7.dp),verticalAlignment=Alignment.CenterVertically){
             Label(pen.use,13,soot)
             Spacer(Modifier.weight(1f))
@@ -132,7 +138,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
             BarKey("调色"){d.panel="颜料"}
         }
         val ids=when(group){"毛笔"->0..3;"硬笔"->4..6;"拓展"->if(d.advanced)(PRO_START until ROSE) else emptyList();else->7..11}
-        val cols=if(androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp>=910)3 else 2
+        val screen=androidx.compose.ui.platform.LocalConfiguration.current
+        val cols=when{
+            windowFormat()==DeskFormat.LANDSCAPE && screen.screenWidthDp>=780 && ids.count()!=3->4
+            windowFormat()==DeskFormat.LANDSCAPE && screen.screenWidthDp>=605->3
+            screen.screenWidthDp>=910->3
+            else->2
+        }
         key(group){
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(7.dp)){
 

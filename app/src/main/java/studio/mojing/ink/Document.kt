@@ -189,6 +189,9 @@ class ArtAssets(val ctx:Context) {
     }}
     val kai get()=font("MaShanZheng-Regular.ttf")
     val xing get()=font("ZhiMangXing-Regular.ttf")
+    internal val sealAliases by lazy {
+        ctx.assets.open("ebas-aliases.txt").bufferedReader().use{it.readText()}.chunked(2).associate{it[0] to it[1]}
+    }
     private val characters=HashMap<String,java.util.BitSet>()
     @Synchronized fun has(source:String,ch:Char):Boolean{
         val name=studyFace(source)
@@ -330,7 +333,7 @@ class ArtAssets(val ctx:Context) {
             }
         }
         if(p.effect and SIGN_NEW!=0){
-            writeSignature(c,p,font(signatureFace(p.effect)))
+            writeSignature(c,p,font(signatureFace(p.effect)),this)
             return bitmap
         }
         if(p.effect and 16!=0){c.translate(437f,-470f);c.rotate(-24f,112f,1300f)}

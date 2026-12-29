@@ -2,7 +2,7 @@
 
 一款为 Android 手机、折叠屏和平板设计的离线书画应用。选一页古帖，蘸墨临写，再轻点「净稿」藏起范字，看看自己的笔画和章法。
 
-**[下载 1.1.0 正式版 APK](https://github.com/RyanGo-lab/Moyan/releases/download/v1.1.0/Ink-1.1.0-Release.apk)**　·　[版本说明与校验值](https://github.com/RyanGo-lab/Moyan/releases/tag/v1.1.0)　·　[素材与许可](docs/ASSET_LICENSES.md)
+**[下载 1.1.5 正式版 APK](https://github.com/RyanGo-lab/Moyan/releases/download/v1.1.5/Ink-1.1.5-Release.apk)**　·　[版本说明与校验值](https://github.com/RyanGo-lab/Moyan/releases/tag/v1.1.5)　·　[素材与许可](docs/ASSET_LICENSES.md)
 
 ![红纸上的流金点、横、竖钩与捺，使用应用的笔迹着色器渲染](docs/product/gold110.png)
 
@@ -40,6 +40,14 @@
 </details>
 
 **笔写、手操作。** 自动识别手写笔后，手掌触纸不会给橡皮续时。在「文房 → 设置」里把侧键设为单按擦除或单按撤回。点击擦除后，一秒没有有效擦动就恢复书写。压感、侧键及悬空时的触摸支持取决于设备与系统。
+
+## 在纸上试印
+
+![横屏落款预览，左侧查看纸面留白，右侧选择印章、篆体与印式](docs/product/seal115.png)
+
+写完一页，打开「我的作品 → 落款与分享」。输入署名和印文，挑一方青玉、凝脂、紫檀、玄石或田黄印，再试试小篆、方篆和圆篆。轻点「试印」，印章会落在纸上预留的位置。可以反复比较朱文与白文，再把喜欢的搭配存下来。
+
+手机竖屏时，纸面在上，选项在下。横屏空间足够时，预览和编辑区并排显示。编辑印文时，键盘随开随收，纸面保留在眼前。
 
 ## 收笔之后
 
